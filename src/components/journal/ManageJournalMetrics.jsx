@@ -140,7 +140,7 @@ export default function ManageJournalMetrics({ metrics, onClose, onChanged }) {
       {!editing && (
         <button
           onClick={startNew}
-          className="fixed bottom-6 right-4 w-12 h-12 bg-teal-600 text-white rounded-full text-2xl flex items-center justify-center shadow-lg active:scale-95 transition-transform"
+          className="fixed bottom-24 right-4 w-12 h-12 bg-teal-600 text-white rounded-full text-2xl flex items-center justify-center shadow-lg active:scale-95 transition-transform"
         >
           +
         </button>
