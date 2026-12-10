@@ -10,7 +10,7 @@
 // Rows are re-read just before each write, so a change made elsewhere since the
 // review screen opened is never overwritten.
 
-import { getRows, appendRow, updateRow, setJournalEntry } from '../../services/sheets'
+import { getRows, appendRow, updateRow, setJournalEntry, EXERCISE_HEADERS, MEDITATION_HEADERS, JOURNAL_LOG_HEADERS } from '../../services/sheets'
 import { SHEETS } from '../../config'
 
 const genId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
@@ -86,9 +86,43 @@ async function saveOne(spreadsheetId, item, context, newIds) {
       return ''
     }
 
+    case 'food_add':
+      // Same layout as the Food tab: id, date, meal, food, qty, unit, kcal, P, F, C, health.
+      await appendRow(spreadsheetId, SHEETS.FOOD, [
+        genId(), item.date, item.meal_type, item.food_name, item.quantity, item.unit,
+        item.calories, item.protein || '0', item.fat || '0', item.carbs || '0', item.health || '',
+      ])
+      return ''
+
+    case 'exercise_add':
+      await appendRow(spreadsheetId, SHEETS.EXERCISE, byHeaders(EXERCISE_HEADERS, {
+        id: genId(), date: item.date, exercise_type: item.category, name: item.name,
+        duration_min: item.duration_min, sets: item.sets, reps: item.reps, weight_kg: item.weight_kg,
+        notes: item.notes, source: 'voice', created_at: now(),
+      }))
+      return ''
+
+    case 'meditation_add':
+      await appendRow(spreadsheetId, SHEETS.MEDITATION, byHeaders(MEDITATION_HEADERS, {
+        id: genId(), date: item.date, duration_min: item.minutes, type: item.type,
+        notes: item.notes, source: 'voice', created_at: now(),
+      }))
+      return ''
+
+    case 'journal_add':
+      await appendRow(spreadsheetId, SHEETS.JOURNAL_LOG, byHeaders(JOURNAL_LOG_HEADERS, {
+        id: genId(), date: item.date, created_at: now(), text: item.text, mood: item.mood,
+        themes: item.themes, source: 'voice', capture_id: context.captureId || '', updated_at: now(),
+      }))
+      return ''
+
     default:
       throw new Error(`Unknown kind ${item.kind}`)
   }
+}
+
+function byHeaders(headers, obj) {
+  return headers.map(h => obj[h] ?? '')
 }
 
 function personIdFor(ref, newIds) {

@@ -28,6 +28,8 @@ export const SHEETS = {
   JOURNAL_ENTRIES: 'journal_entries',
   FLASHCARDS: 'flashcards',
   CAPTURES: 'captures',
+  MEDITATION: 'meditation_log',
+  JOURNAL_LOG: 'journal_log',
 }
 
 // Voice capture: the Cloudflare Worker that sorts a transcript with Claude

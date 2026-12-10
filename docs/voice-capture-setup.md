@@ -117,3 +117,29 @@ npm run deploy
   which one you picked and what was saved. The Compare card is worked out from it.
 - Before the first save of the day, the app makes sure today's Drive backup exists
   (folder `personal-app-backups`, last 14 kept).
+
+## Updating the worker
+
+When the app learns a new kind of item (for example food, exercise, meditation
+and journal entries), the worker's list of allowed answers
+(`cloudflare-worker/capture-sort/src/schema.js`) changes too, and the worker has
+to be deployed again. Secrets and settings stay as they are.
+
+```sh
+cd personal-app            # your local copy of the repo
+git pull
+cd cloudflare-worker/capture-sort
+npm install
+npx wrangler deploy
+```
+
+Deploy the worker before (or together with) the app. A new worker is safe with an
+older app: Claude only returns the new kinds once the app's instructions ask for them.
+
+## Journaling by voice
+
+Say **"Journal"** (or "Journal entry", or "Dear diary") at the start of a sentence,
+then talk about your day. Everything after it is saved word for word, with only
+"um" and "uh" taken out, in Life > Journal. Claude still picks out any to-dos or
+people details from it, and suggests a mood and a few themes. Without the cue word,
+Claude spots journal-style talk on its own.

@@ -10,6 +10,7 @@ import { parseModelText, normalizeAnswer, checkItem, personLabel } from './check
 import { saveItems } from './saveItems'
 import { newCaptureId, logNewCapture, updateCapture, getCaptures, compareStats } from './captureLog'
 import { KIND_LABELS, KIND_FIELDS, FILL_FIELD_LABELS } from './itemTypes'
+import { splitJournal } from './journalCue'
 
 const DRAFT_KEY = 'capture_draft'
 const SESSION_KEY = 'capture_session_v1'
@@ -111,8 +112,9 @@ export default function CaptureTab() {
     setStarting(true)
     setError('')
     try {
-      const context = await loadContext(spreadsheetId)
       const id = newCaptureId()
+      const { cue, journal } = splitJournal(transcript)
+      const context = { ...(await loadContext(spreadsheetId)), captureId: id, journalCue: cue, journalText: journal }
       const s = {
         id, transcript, context,
         prompt: buildPrompt(context, transcript),
@@ -597,6 +599,24 @@ function describe(item, context) {
         detail: `${item.value}${m?.unit ? ` ${m.unit}` : ''} · ${formatDay(item.date)}`,
       }
     }
+    case 'food_add':
+      return {
+        title: `${item.food_name || '(no food)'}${item.quantity ? ` · ${item.quantity} ${item.unit}` : ''}`,
+        detail: `${item.meal_type} · ${formatDay(item.date)} · ${item.calories || '?'} kcal${item.source === 'estimate' ? ' (estimate)' : ''}\nP ${item.protein || 0}g · F ${item.fat || 0}g · C ${item.carbs || 0}g`,
+      }
+    case 'exercise_add': {
+      const parts = []
+      if (item.sets || item.reps) parts.push(`${item.sets || '?'} × ${item.reps || '?'}${item.weight_kg ? ` @ ${item.weight_kg} kg` : ''}`)
+      if (item.duration_min) parts.push(`${item.duration_min} min`)
+      return { title: item.name || '(no name)', detail: [item.category, ...parts, formatDay(item.date), item.notes].filter(Boolean).join(' · ') }
+    }
+    case 'meditation_add':
+      return { title: `${item.minutes || '?'} min · ${item.type}`, detail: [formatDay(item.date), item.notes].filter(Boolean).join(' · ') }
+    case 'journal_add':
+      return {
+        title: `${formatDay(item.date)}${item.mood ? ` · mood ${item.mood}/5` : ''}${item.themes ? ` · ${item.themes}` : ''}`,
+        detail: item.text,
+      }
     default:
       return { title: item.kind, detail: '' }
   }
@@ -624,7 +644,13 @@ function EditSheet({ item, context, newNames, onCancel, onSave }) {
             {f.type === 'textarea' && (
               <textarea value={form[f.key] || ''} onChange={e => set(f.key, e.target.value)} rows={3} className={`${inputCls} resize-none`} />
             )}
+            {f.type === 'longtext' && (
+              <textarea value={form[f.key] || ''} onChange={e => set(f.key, e.target.value)} rows={8} className={`${inputCls} resize-none`} />
+            )}
             {f.type === 'text' && <input value={form[f.key] || ''} onChange={e => set(f.key, e.target.value)} className={inputCls} />}
+            {f.type === 'number' && (
+              <input type="number" inputMode="decimal" step="any" value={form[f.key] || ''} onChange={e => set(f.key, e.target.value)} className={inputCls} />
+            )}
             {f.type === 'date' && <input type="date" value={form[f.key] || ''} onChange={e => set(f.key, e.target.value)} className={inputCls} />}
             {f.type === 'choice' && (
               <div className="flex gap-2 flex-wrap">
