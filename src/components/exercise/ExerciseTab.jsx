@@ -1,11 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useAuth } from '../../context/useAuth'
 import { getRows, appendRow, updateRow, softDeleteRow, EXERCISE_HEADERS } from '../../services/sheets'
-import { SHEETS, WHOOP_CLIENT_ID } from '../../config'
-import {
-  isWhoopConnected, startWhoopAuth, disconnectWhoop,
-  fetchWhoopWorkouts, fetchWhoopRecovery, fetchWhoopSleep,
-} from '../../services/whoop'
+import { SHEETS } from '../../config'
 import { todayStr, addDays } from '../calendar/dateUtils'
 import { EXERCISES, GROUPS, CATEGORIES, findExercise, searchExercises } from './exerciseLibrary'
 import { categoryOf, exerciseMinutes, exerciseSummary } from '../health/activity'
@@ -18,12 +14,6 @@ const CATEGORY_STYLE = {
   Yoga: 'text-teal-300',
   Sports: 'text-sky-400',
   Other: 'text-gray-400',
-}
-
-function recoveryColor(score) {
-  if (score >= 67) return 'text-emerald-400'
-  if (score >= 34) return 'text-yellow-400'
-  return 'text-red-400'
 }
 
 function dayLabel(date) {
@@ -41,19 +31,9 @@ export default function ExerciseTab() {
   const [loading, setLoading] = useState(true)
   const [sheet, setSheet] = useState(null) // null | { editing: row|null }
   const [selectedDate, setSelectedDate] = useState(todayStr())
-  const [whoopConnected, setWhoopConnected] = useState(isWhoopConnected)
-  const [whoopWorkouts, setWhoopWorkouts] = useState([])
-  const [recovery, setRecovery] = useState(null)
-  const [sleep, setSleep] = useState(null)
-  const [whoopLoading, setWhoopLoading] = useState(false)
-  const whoopEnabled = !!WHOOP_CLIENT_ID
 
   // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally run once on mount
   useEffect(() => { load() }, [])
-
-  useEffect(() => {
-    if (whoopConnected) loadWhoopData(selectedDate)
-  }, [whoopConnected, selectedDate])
 
   async function load() {
     setLoading(true)
@@ -61,24 +41,6 @@ export default function ExerciseTab() {
       setRows(await getRows(spreadsheetId, SHEETS.EXERCISE))
     } catch (e) { console.error(e) }
     setLoading(false)
-  }
-
-  async function loadWhoopData(date) {
-    setWhoopLoading(true)
-    try {
-      const [workouts, rec, slp] = await Promise.all([
-        fetchWhoopWorkouts(date),
-        fetchWhoopRecovery(date),
-        fetchWhoopSleep(date),
-      ])
-      setWhoopWorkouts(workouts)
-      setRecovery(rec)
-      setSleep(slp)
-    } catch (e) {
-      console.error('Whoop fetch error', e)
-      if (e.message?.includes('Not connected')) setWhoopConnected(false)
-    }
-    setWhoopLoading(false)
   }
 
   async function handleDelete(row) {
@@ -112,15 +74,6 @@ export default function ExerciseTab() {
     setSheet(null)
   }
 
-  function handleDisconnectWhoop() {
-    if (!window.confirm('Disconnect Whoop?')) return
-    disconnectWhoop()
-    setWhoopConnected(false)
-    setWhoopWorkouts([])
-    setRecovery(null)
-    setSleep(null)
-  }
-
   const dayRows = rows.filter(r => r.date === selectedDate)
   const totals = useMemo(() => {
     const t = { Strength: 0, Cardio: 0, Yoga: 0, Sports: 0, Other: 0, sets: 0 }
@@ -143,54 +96,12 @@ export default function ExerciseTab() {
 
   return (
     <div className="px-4 py-4">
-      {/* Wellness banner */}
-      {whoopConnected && (recovery || sleep) && (
-        <div className="bg-gray-800 rounded-2xl px-4 py-3 mb-4 flex gap-4 items-center">
-          {recovery?.score != null && (
-            <div className="text-center flex-1">
-              <div className={`text-2xl font-bold ${recoveryColor(recovery.score)}`}>{recovery.score}%</div>
-              <div className="text-gray-500 text-xs">Recovery</div>
-            </div>
-          )}
-          {recovery?.hrv != null && (
-            <div className="text-center flex-1">
-              <div className="text-2xl font-bold text-blue-400">{recovery.hrv}</div>
-              <div className="text-gray-500 text-xs">HRV ms</div>
-            </div>
-          )}
-          {recovery?.rhr != null && (
-            <div className="text-center flex-1">
-              <div className="text-2xl font-bold text-purple-400">{recovery.rhr}</div>
-              <div className="text-gray-500 text-xs">RHR bpm</div>
-            </div>
-          )}
-          {sleep?.score != null && (
-            <div className="text-center flex-1">
-              <div className="text-2xl font-bold text-indigo-400">{sleep.score}%</div>
-              <div className="text-gray-500 text-xs">Sleep {sleep.total_hours && `${sleep.total_hours}h`}</div>
-            </div>
-          )}
-        </div>
-      )}
-
-      <div className="flex items-center justify-between mb-3">
+      <div className="flex items-center justify-center mb-3">
         <div className="flex items-center gap-1">
           <button onClick={() => setSelectedDate(addDays(selectedDate, -1))} className="text-gray-400 active:text-white px-2 py-1 text-lg">‹</button>
           <span className="text-white text-sm font-medium min-w-[92px] text-center">{dayLabel(selectedDate)}</span>
           <button onClick={() => setSelectedDate(addDays(selectedDate, 1))} className="text-gray-400 active:text-white px-2 py-1 text-lg">›</button>
         </div>
-        {whoopEnabled && (
-          whoopConnected ? (
-            <button onClick={handleDisconnectWhoop} className="text-xs text-gray-500 active:text-gray-300">Whoop ✓</button>
-          ) : (
-            <button
-              onClick={startWhoopAuth}
-              className="text-xs bg-red-900/40 text-red-400 px-2.5 py-1 rounded-lg active:scale-95 transition-transform"
-            >
-              Connect Whoop
-            </button>
-          )
-        )}
       </div>
 
       <div className="grid grid-cols-3 gap-2 mb-4">
@@ -205,7 +116,7 @@ export default function ExerciseTab() {
         </div>
       ) : (
         <div className="space-y-2">
-          {dayRows.length === 0 && whoopWorkouts.length === 0 && (
+          {dayRows.length === 0 && (
             <p className="text-gray-600 text-sm text-center py-10">Nothing logged. Tap + or say it in Capture.</p>
           )}
           {dayRows.map(r => {
@@ -225,30 +136,6 @@ export default function ExerciseTab() {
               </button>
             )
           })}
-          {whoopLoading && (
-            <div className="flex items-center gap-2 text-gray-600 text-xs px-1">
-              <div className="w-3 h-3 border border-gray-600 border-t-transparent rounded-full animate-spin" />
-              Loading Whoop data…
-            </div>
-          )}
-          {whoopWorkouts.map(r => (
-            <div key={r.id} className="bg-gray-800/60 rounded-xl px-4 py-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-semibold text-red-400 bg-red-900/30 px-1.5 py-0.5 rounded">WHOOP</span>
-                  <span className="text-white font-medium text-sm">{r.exercise_type}</span>
-                </div>
-                {r.duration_min && <span className="text-gray-400 text-sm">{r.duration_min} min</span>}
-              </div>
-              <div className="flex gap-3 mt-1 text-gray-500 text-xs flex-wrap">
-                {r.strain && <span>Strain {r.strain}</span>}
-                {r.avg_hr && <span>{r.avg_hr} bpm avg</span>}
-              </div>
-            </div>
-          ))}
-          {whoopWorkouts.length > 0 && (
-            <p className="text-gray-600 text-[11px] px-1">Whoop workouts are shown for reference and not counted in the dashboard, so nothing is counted twice.</p>
-          )}
         </div>
       )}
 

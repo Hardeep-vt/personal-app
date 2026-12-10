@@ -2,9 +2,8 @@
 // Health and Life have parts, switched with the bar just above the bottom bar or
 // by swiping sideways. Flashcards and Calendar are switched off but kept intact:
 // search this file for "DISABLED" to bring one back.
-import { useState, useCallback, useEffect } from 'react'
+import { useState, useCallback } from 'react'
 import { AuthProvider } from './context/AuthContext'
-import { handleWhoopCallback } from './services/whoop'
 import { useAuth } from './context/useAuth'
 import HealthTab from './components/health/HealthTab'
 import LifeTab from './components/life/LifeTab'
@@ -42,15 +41,6 @@ function AppInner() {
     setActiveTab(section)
     if (sub) setSub(section, sub)
   }, [setSub])
-
-  // Handle the redirect back from Whoop's sign-in.
-  useEffect(() => {
-    if (window.location.search.includes('code=')) {
-      handleWhoopCallback().then(ok => {
-        if (ok) goTo('health', 'exercise')
-      })
-    }
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const subs = SUB_TABS[activeTab]
   const activeSub = subTabs[activeTab]

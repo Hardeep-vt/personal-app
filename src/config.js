@@ -1,11 +1,5 @@
 export const GOOGLE_CLIENT_ID = '1002595393352-moml2mjleukgs1o3p77qjes2j949a0th.apps.googleusercontent.com'
 
-// Fill these in after creating an app at developer.whoop.com
-// Redirect URI to set in Whoop app: https://hardeep-vt.github.io/personal-app/
-export const WHOOP_CLIENT_ID = 'c76454ec-9188-4546-9ff6-7b116fd9d7e8'
-export const WHOOP_REDIRECT_URI = window.location.origin + '/personal-app/'
-// Set this to your Cloudflare Worker URL after deploying cloudflare-worker/whoop-token-proxy.js
-export const WHOOP_TOKEN_PROXY_URL = 'https://muddy-disk-f411.hardeep240.workers.dev'
 
 export const SCOPES = 'https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive.file'
 
@@ -36,6 +30,11 @@ export const SHEETS = {
 // (cloudflare-worker/capture-sort). Leave empty until it's deployed; the Claude
 // column then says it isn't set up yet.
 export const CAPTURE_WORKER_URL = 'https://capture-sort.hardeep240.workers.dev'
+
+// Apple's on-device model as a second sorter, side by side with Claude. Switched
+// off: it's too small to sort reliably yet. Set to true to bring it back (the
+// iPhone Shortcut below must still exist).
+export const APPLE_ENABLED = false
 
 // The iPhone Shortcut that sorts a transcript with Apple's on-device model.
 // Must match the shortcut's name in the Shortcuts app exactly.

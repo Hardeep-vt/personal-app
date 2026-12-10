@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useAuth } from '../../context/useAuth'
 import { getRows, maybeRunDailyBackup, getLastBackupDate } from '../../services/sheets'
-import { SHEETS, SPREADSHEET_NAME } from '../../config'
+import { SHEETS, SPREADSHEET_NAME, APPLE_ENABLED } from '../../config'
 import { claudeConfigured, sortWithClaude, openAppleShortcut, readAppleAnswerFromClipboard } from '../../services/captureAI'
 import { todayStr, addDays } from '../calendar/dateUtils'
 import { sortMetrics } from '../journal/metricTypes'
@@ -14,10 +14,11 @@ import { splitJournal } from './journalCue'
 
 const DRAFT_KEY = 'capture_draft'
 const SESSION_KEY = 'capture_session_v1'
+// Apple's column only shows while APPLE_ENABLED is on (src/config.js).
 const SOURCES = [
   { id: 'claude', label: 'Claude', sub: 'Haiku 5.5' },
   { id: 'apple', label: 'Apple', sub: 'on iPhone' },
-]
+].filter(s => s.id !== 'apple' || APPLE_ENABLED)
 
 // A capture in progress lives in localStorage, not just React state: going to the
 // Shortcuts app and back can reload the page, and the review must survive that.
@@ -162,7 +163,7 @@ function Compose({ draft, onDraft, onSort, starting, error, spreadsheetId, sandb
 
   const recent = [...captures].reverse().slice(0, 15)
   const stats = compareStats(captures)
-  const anyRuns = stats.claude.ran + stats.apple.ran > 0
+  const anyRuns = APPLE_ENABLED && stats.claude.ran + stats.apple.ran > 0
 
   return (
     <div className="px-4 py-4 space-y-4">
@@ -375,7 +376,7 @@ function Review({ session, setSession, runClaude, log, spreadsheetId, sandboxMod
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-2">
+      <div className={`grid gap-2 ${SOURCES.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
         {SOURCES.map(src => (
           <Column
             key={src.id}
