@@ -1,0 +1,14 @@
+# Cloudflare Worker that sorts a voice capture with Claude Haiku 5.5.
+# Deploy steps: docs/voice-capture-setup.md
+name = "capture-sort"
+main = "src/index.js"
+compatibility_date = "2025-09-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+# Sites allowed to call this worker (comma separated).
+ALLOWED_ORIGINS = "https://hardeep-vt.github.io,http://localhost:5173"
+
+# Secrets, set with `npx wrangler secret put <NAME>` (never committed):
+#   ANTHROPIC_API_KEY  your key from console.anthropic.com
+#   ALLOWED_EMAIL      the Google account allowed to use this worker

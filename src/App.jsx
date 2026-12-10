@@ -14,10 +14,12 @@ import { useAuth } from './context/useAuth'
 import LifeTab from './components/life/LifeTab'
 // DISABLED (Calendar): import CalendarTab from './components/calendar/CalendarTab'
 import FlashcardsTab from './components/flashcards/FlashcardsTab'
+import CaptureTab from './components/capture/CaptureTab'
 import usePullToRefresh from './hooks/usePullToRefresh'
 
 const SECTIONS = [
   { id: 'flashcards', label: 'Flashcards', icon: '🗂️' },
+  { id: 'capture', label: 'Capture', icon: '🎙️' },
   { id: 'life', label: 'Life', icon: '📋' },
   // DISABLED (Food): { id: 'food', label: 'Food', icon: '🥗' },
   // DISABLED (Exercise): { id: 'exercise', label: 'Exercise', icon: '💪' },
@@ -26,9 +28,13 @@ const SECTIONS = [
 
 function AppInner() {
   const { status, signIn, signOut, error, sandboxMode, toggleSandbox, returning } = useAuth()
-  // Always land on Flashcards: the app opens as a phone shortcut, and starting on
-  // the revision decks is the whole point of opening it.
-  const [activeTab, setActiveTab] = useState('flashcards')
+  // Land on Flashcards: the app opens as a phone shortcut, and starting on the
+  // revision decks is the whole point of opening it. The exception is a link ending
+  // in #capture (the Action-button shortcut), or a capture still being reviewed,
+  // which open straight on Capture.
+  const [activeTab, setActiveTab] = useState(() => (
+    window.location.hash === '#capture' || localStorage.getItem('capture_session_v1') ? 'capture' : 'flashcards'
+  ))
   // DISABLED (drawer menu, replaced by the bottom tab bar): const [menuOpen, setMenuOpen] = useState(false)
 
   // DISABLED (Exercise): handle redirect back from Whoop OAuth
@@ -86,7 +92,8 @@ function AppInner() {
           {returning ? 'Reconnect' : 'Connect with Google'}
         </button>
         <p className="text-gray-600 text-xs text-center max-w-xs">
-          Your data is stored only in your own Google Sheets. No third-party servers.
+          Your data is stored only in your own Google Sheets. Voice captures you sort
+          with Claude send their text to Anthropic; everything else stays with Google.
         </p>
       </div>
     )
@@ -97,6 +104,7 @@ function AppInner() {
     // DISABLED (Exercise): exercise: <ExerciseTab key={refreshKey} />,
     // DISABLED (Calendar): add back onJumpToCalendar={jumpToCalendar} to LifeTab below
     life: <LifeTab key={refreshKey} />,
+    capture: <CaptureTab key={refreshKey} />,
     // DISABLED (Calendar): calendar: <CalendarTab key={refreshKey} jumpDate={calendarJumpDate} onJumpHandled={() => setCalendarJumpDate(null)} />,
     flashcards: <FlashcardsTab key={refreshKey} />,
   }

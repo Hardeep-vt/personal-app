@@ -27,6 +27,16 @@ export const SHEETS = {
   JOURNAL_METRICS: 'journal_metrics',
   JOURNAL_ENTRIES: 'journal_entries',
   FLASHCARDS: 'flashcards',
+  CAPTURES: 'captures',
 }
+
+// Voice capture: the Cloudflare Worker that sorts a transcript with Claude
+// (cloudflare-worker/capture-sort). Leave empty until it's deployed; the Claude
+// column then says it isn't set up yet.
+export const CAPTURE_WORKER_URL = 'https://capture-sort.hardeep240.workers.dev'
+
+// The iPhone Shortcut that sorts a transcript with Apple's on-device model.
+// Must match the shortcut's name in the Shortcuts app exactly.
+export const APPLE_SHORTCUT_NAME = 'MyApp Sort'
 
 export const DAYS_OF_WEEK = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']

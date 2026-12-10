@@ -64,6 +64,7 @@ export async function getOrCreateSpreadsheet(name, storageKey = 'spreadsheet_id'
         { properties: { title: 'journal_metrics' } },
         { properties: { title: 'journal_entries' } },
         { properties: { title: 'flashcards' } },
+        { properties: { title: 'captures' } },
       ],
     }),
   })
@@ -76,7 +77,7 @@ export async function getOrCreateSpreadsheet(name, storageKey = 'spreadsheet_id'
 async function ensureSheets(spreadsheetId) {
   const meta = await req(`${BASE}/${spreadsheetId}`)
   const existing = meta.sheets.map(s => s.properties.title)
-  const needed = ['people', 'interactions', 'meal_times', 'trash', 'calendar_events', 'recurring_templates', 'habit_completions', 'journal_metrics', 'journal_entries', 'flashcards']
+  const needed = ['people', 'interactions', 'meal_times', 'trash', 'calendar_events', 'recurring_templates', 'habit_completions', 'journal_metrics', 'journal_entries', 'flashcards', 'captures']
   const toCreate = needed.filter(n => !existing.includes(n))
   if (toCreate.length > 0) {
     await req(`${BASE}/${spreadsheetId}:batchUpdate`, {
@@ -94,6 +95,7 @@ async function ensureSheets(spreadsheetId) {
     if (toCreate.includes('journal_metrics')) await writeJournalMetricsHeaders(spreadsheetId)
     if (toCreate.includes('journal_entries')) await writeJournalEntriesHeaders(spreadsheetId)
     if (toCreate.includes('flashcards')) await writeFlashcardHeaders(spreadsheetId)
+    if (toCreate.includes('captures')) await writeCaptureHeaders(spreadsheetId)
   }
   await ensureFoodMacroHeaders(spreadsheetId)
   await ensureCalendarEventHeaders(spreadsheetId)
@@ -206,6 +208,16 @@ async function ensureFlashcardHeaders(spreadsheetId) {
   })
 }
 
+// One row per voice capture: the full transcript, each AI's answer, and what was saved.
+export const CAPTURE_HEADERS = ['id', 'created_at', 'transcript', 'claude_result', 'apple_result', 'chosen', 'saved', 'updated_at']
+
+async function writeCaptureHeaders(spreadsheetId) {
+  await req(`${BASE}/${spreadsheetId}/values/captures!A1:H1?valueInputOption=RAW`, {
+    method: 'PUT',
+    body: JSON.stringify({ values: [CAPTURE_HEADERS] }),
+  })
+}
+
 async function writeMealTimesHeaders(spreadsheetId) {
   await req(`${BASE}/${spreadsheetId}/values/meal_times!A1:C1?valueInputOption=RAW`, {
     method: 'PUT',
@@ -240,6 +252,7 @@ async function writeHeaders(spreadsheetId) {
     { range: 'journal_metrics!A1', values: [['id', 'name', 'type', 'unit', 'sort_order', 'active']] },
     { range: 'journal_entries!A1', values: [['id', 'date', 'metric_id', 'value', 'updated_at']] },
     { range: 'flashcards!A1', values: [['id', 'deck', 'front', 'back', 'created_at', 'last_reviewed', 'review_count', 'weight', 'flagged']] },
+    { range: 'captures!A1', values: [CAPTURE_HEADERS] },
   ]
   await req(`${BASE}/${spreadsheetId}/values:batchUpdate`, {
     method: 'POST',
@@ -591,7 +604,7 @@ async function pruneOldBackups(folderId) {
 // Copies the spreadsheet into a Drive backups folder and prunes old copies beyond BACKUP_KEEP.
 export async function backupSpreadsheet(spreadsheetId, spreadsheetName) {
   const folderId = await getOrCreateBackupFolder()
-  const stamp = new Date().toISOString().slice(0, 10)
+  const stamp = localDateStr()
   await req(`${DRIVE_BASE}/${spreadsheetId}/copy`, {
     method: 'POST',
     body: JSON.stringify({ name: `${spreadsheetName} backup ${stamp}`, parents: [folderId] }),
@@ -599,15 +612,31 @@ export async function backupSpreadsheet(spreadsheetId, spreadsheetName) {
   await pruneOldBackups(folderId)
 }
 
+// The calendar day on this phone (not UTC), so a "day" of backups starts at local midnight.
+function localDateStr() {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+const backupKey = spreadsheetId => `last_backup_${spreadsheetId}`
+
 // Runs backupSpreadsheet at most once per calendar day per spreadsheet, tracked in localStorage.
+// Returns true if a backup exists for today (made now or earlier), false if it failed.
 export async function maybeRunDailyBackup(spreadsheetId, spreadsheetName) {
-  const key = `last_backup_${spreadsheetId}`
-  const today = new Date().toISOString().slice(0, 10)
-  if (localStorage.getItem(key) === today) return
+  const key = backupKey(spreadsheetId)
+  const today = localDateStr()
+  if (localStorage.getItem(key) === today) return true
   try {
     await backupSpreadsheet(spreadsheetId, spreadsheetName)
     localStorage.setItem(key, today)
+    return true
   } catch (e) {
     console.error('Daily backup failed', e)
+    return false
   }
+}
+
+// The date ('YYYY-MM-DD') of the last successful backup made from this device, or null.
+export function getLastBackupDate(spreadsheetId) {
+  return localStorage.getItem(backupKey(spreadsheetId))
 }
