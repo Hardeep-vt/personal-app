@@ -132,15 +132,11 @@ function SwipeRow({ onDelete, children }) {
 function FoodSearch({ onSelect }) {
   const [query, setQuery] = useState('')
   const [suggestions, setSuggestions] = useState([])
-  const [apiResults, setApiResults] = useState([])
-  const [searching, setSearching] = useState(false)
-  const debounceRef = useRef(null)
 
   function handleChange(val) {
     setQuery(val)
     if (!val.trim()) {
       setSuggestions([])
-      setApiResults([])
       return
     }
 
@@ -150,39 +146,9 @@ function FoodSearch({ onSelect }) {
       .slice(0, 8)
     setSuggestions(local)
 
-    clearTimeout(debounceRef.current)
-    if (local.length < 3 && val.length >= 3) {
-      debounceRef.current = setTimeout(() => searchAPI(val), 500)
-    }
   }
 
-  async function searchAPI(q) {
-    setSearching(true)
-    try {
-      const res = await fetch(`https://api.calorieninjas.com/v1/nutrition?query=${encodeURIComponent(q)}`, {
-        headers: { 'X-Api-Key': 'free' },
-      })
-      if (res.ok) {
-        const data = await res.json()
-        const mapped = (data.items || []).map(item => ({
-          name: item.name.charAt(0).toUpperCase() + item.name.slice(1),
-          calories: Math.round(item.calories),
-          protein: Math.round(item.protein_g || 0),
-          fat: Math.round(item.fat_total_g || 0),
-          carbs: Math.round(item.carbohydrates_total_g || 0),
-          unit: 'serving',
-          quantity: 1,
-          fromAPI: true,
-        }))
-        setApiResults(mapped.slice(0, 5))
-      }
-    } catch (e) {
-      console.error(e)
-    }
-    setSearching(false)
-  }
-
-  const allResults = [...suggestions, ...apiResults.filter(a => !suggestions.some(s => s.name.toLowerCase() === a.name.toLowerCase()))]
+  const allResults = suggestions
 
   return (
     <div>
@@ -195,7 +161,7 @@ function FoodSearch({ onSelect }) {
       />
       {query.trim() && (
         <div className="mt-1 max-h-48 overflow-y-auto rounded-lg bg-gray-800 border border-gray-700">
-          {allResults.length === 0 && !searching && (
+          {allResults.length === 0 && (
             <div className="px-3 py-2 text-gray-500 text-xs">No matches. Type the name and enter calories manually.</div>
           )}
           {allResults.map((item, i) => {
@@ -204,7 +170,7 @@ function FoodSearch({ onSelect }) {
               <button
                 key={item.name + i}
                 type="button"
-                onClick={() => { onSelect(item); setQuery(''); setSuggestions([]); setApiResults([]) }}
+                onClick={() => { onSelect(item); setQuery(''); setSuggestions([]) }}
                 className={`w-full text-left px-3 py-2 hover:bg-gray-700 active:bg-gray-700 border-b border-gray-700 last:border-0 ${item.health ? 'border-l-2 ' + hc.bg : ''}`}
               >
                 <div className="flex items-center justify-between">
@@ -223,12 +189,6 @@ function FoodSearch({ onSelect }) {
               </button>
             )
           })}
-          {searching && (
-            <div className="px-3 py-2 text-gray-500 text-xs flex items-center gap-2">
-              <div className="w-3 h-3 border border-indigo-500 border-t-transparent rounded-full animate-spin" />
-              Searching online…
-            </div>
-          )}
         </div>
       )}
     </div>

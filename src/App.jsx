@@ -121,15 +121,6 @@ function AppInner() {
     <div className="flex flex-col min-h-svh">
       <header className="flex items-center justify-between px-4 py-3 border-b border-gray-800">
         <div className="flex items-center gap-2.5">
-          {/* DISABLED (drawer menu, replaced by the bottom tab bar):
-          <button
-            onClick={() => setMenuOpen(true)}
-            aria-label="Open menu"
-            className="text-gray-300 active:text-white text-xl leading-none -ml-1 px-1"
-          >
-            ☰
-          </button>
-          */}
           <span className="text-white font-semibold text-lg">
             {activeSection?.icon} {activeSection?.label}
           </span>
@@ -193,43 +184,6 @@ function AppInner() {
         ))}
       </nav>
       </div>
-
-      {/* DISABLED (drawer menu, replaced by the bottom tab bar):
-      {menuOpen && (
-        <div className="fixed inset-0 z-50 flex">
-          <div
-            onClick={() => setMenuOpen(false)}
-            className="absolute inset-0 bg-black/60"
-          />
-          <nav className="relative w-64 max-w-[75vw] bg-gray-900 border-r border-gray-800 flex flex-col py-4 safe-area-inset-bottom">
-            <div className="flex items-center justify-between px-4 pb-3 mb-2 border-b border-gray-800">
-              <span className="text-white font-semibold">MyApp</span>
-              <button
-                onClick={() => setMenuOpen(false)}
-                aria-label="Close menu"
-                className="text-gray-500 active:text-white text-lg leading-none px-1"
-              >
-                ✕
-              </button>
-            </div>
-            {SECTIONS.map(section => (
-              <button
-                key={section.id}
-                onClick={() => { setActiveTab(section.id); setMenuOpen(false) }}
-                className={`flex items-center gap-3 px-4 py-3.5 text-left transition-colors ${
-                  activeTab === section.id
-                    ? 'text-indigo-400 bg-indigo-500/10 border-l-2 border-indigo-400'
-                    : 'text-gray-400 active:text-white border-l-2 border-transparent'
-                }`}
-              >
-                <span className="text-2xl leading-none">{section.icon}</span>
-                <span className="text-sm font-medium">{section.label}</span>
-              </button>
-            ))}
-          </nav>
-        </div>
-      )}
-      */}
     </div>
   )
 }

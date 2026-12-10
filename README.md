@@ -1,16 +1,20 @@
-# React + Vite
+# MyApp
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A personal tracker web app (React + Vite), published to GitHub Pages with `npm run deploy`.
+Data lives in your own Google Sheets ("MyApp Data", or "MyApp Data (Sandbox)" in Sandbox mode).
 
-Currently, two official plugins are available:
+- **Health**: Today dashboard, Food, Exercise, Meditate
+- **Capture**: dictate a note; Claude (through `cloudflare-worker/capture-sort`) sorts it into
+  todos, notes, people, food, exercise, meditation and journal entries for you to review
+- **Life**: Todos, Notes, People, Journal (with daily Check-in trackers), Trash
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Calendar and Flashcards are built but switched off: see the comments at the top of `src/App.jsx`
+and `src/components/common/sections.js`.
 
-## React Compiler
+Setup for voice Capture: `docs/voice-capture-setup.md`.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+```sh
+npm install
+npm run dev      # local
+npm run deploy   # publish
+```
