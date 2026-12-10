@@ -1,9 +1,8 @@
-// The one set of instructions both AIs receive. Claude (through the worker) and
-// Apple's on-device model (through the Shortcut) get this exact text, so any
-// difference in their answers comes from the model, not the prompt.
-//
-// It is kept short on purpose: Apple's on-device model has a small context window
-// (roughly 4,000 tokens for prompt and answer together).
+// The instructions the AIs receive. Claude (through the worker) gets the full
+// version, buildPrompt. Apple's on-device model (through the Shortcut) gets a
+// shorter one, buildApplePrompt: it has a small context window (roughly 4,000
+// tokens for prompt and answer together) and got confused by the full list of
+// shapes once food, exercise, meditation and journal were added.
 
 import { addDays } from '../calendar/dateUtils'
 import { HORIZONS, CONTEXTS, PRIORITIES, RELATIONSHIPS, FILL_FIELDS, MEAL_TYPES, EXERCISE_CATEGORIES, MEDITATION_TYPES } from './itemTypes'
@@ -75,4 +74,47 @@ function metricTypeHint(type) {
   if (type === 'scale') return '1-5'
   if (type === 'text') return 'text'
   return 'number'
+}
+
+// The shorter version for Apple's model: fewer fields per kind (the app fills
+// in defaults), plain names for each kind, and one worked example.
+export function buildApplePrompt(context, transcript) {
+  const { today, people, metrics, journalCue } = context
+  const weekday = WEEKDAYS[new Date(today + 'T00:00:00').getDay()]
+  const yesterday = addDays(today, -1)
+  const peopleLines = people.length ? people.map(p => `${p.id} | ${p.name}`).join('\n') : '(none)'
+  const metricLines = metrics.length ? metrics.map(m => `${m.id} | ${m.name} | ${metricTypeHint(m.type)}`).join('\n') : '(none)'
+
+  return `Turn the note below into JSON for a personal tracker. Today is ${weekday} ${today}; yesterday was ${yesterday}.
+
+Reply with ONLY one JSON object. "items" is a list of objects, never strings. Write each "kind" exactly as below, with the underscore.
+
+Kinds and their fields:
+- todo_add: title, due_date. Something to do.
+- note_add: title, body. An idea worth keeping.
+- person_add: name, notes. Someone new.
+- interaction_add: person, date, summary. ONLY when the user met or talked to someone on the people list.
+- person_note_append: person, text. A lasting fact about someone on the list.
+- food_add: date, meal_type (${MEAL_TYPES.join('|')}), food_name, quantity, unit, calories. Food eaten; estimate calories.
+- exercise_add: date, name, category (${EXERCISE_CATEGORIES.join('|')}), sets, reps, weight_kg, duration_min. A workout, run, walk, yoga or stretching.
+- meditation_add: date, minutes, type (${MEDITATION_TYPES.join('|')}). Any meditation or breathwork.
+- journal_add: date, text, mood (1-5). Feelings or reflections on the day, in the user's words.
+- journal_set: metric, date, value. Only for metrics on the list.
+person is an id from the people list. Dates are YYYY-MM-DD. Leave out fields that weren't said.${journalCue ? `
+Everything after the word "${journalCue}" is a journal entry: give one journal_add for it with text "".` : ''}
+
+Example. Note: "Did breathwork for 10 minutes, bench press 3 sets of 12 at 40 kilos, had poha for breakfast, call mom tomorrow."
+Answer:
+{"items":[{"kind":"meditation_add","date":"${today}","minutes":"10","type":"Breath"},{"kind":"exercise_add","date":"${today}","name":"Bench press","category":"Strength","sets":"3","reps":"12","weight_kg":"40"},{"kind":"food_add","date":"${today}","meal_type":"Breakfast","food_name":"Poha","quantity":"1","unit":"plate","calories":"250"},{"kind":"todo_add","title":"Call mom","due_date":"${addDays(today, 1)}"}],"unplaced":[]}
+
+People (id | name):
+${peopleLines}
+
+Metrics (id | name | type):
+${metricLines}
+
+Note:
+"""
+${transcript.trim()}
+"""`
 }

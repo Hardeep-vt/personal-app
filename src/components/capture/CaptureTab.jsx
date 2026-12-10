@@ -5,7 +5,7 @@ import { SHEETS, SPREADSHEET_NAME } from '../../config'
 import { claudeConfigured, sortWithClaude, openAppleShortcut, readAppleAnswerFromClipboard } from '../../services/captureAI'
 import { todayStr, addDays } from '../calendar/dateUtils'
 import { sortMetrics } from '../journal/metricTypes'
-import { buildPrompt, APPLE_PROMPT_CHAR_LIMIT } from './prompt'
+import { buildPrompt, buildApplePrompt, APPLE_PROMPT_CHAR_LIMIT } from './prompt'
 import { parseModelText, normalizeAnswer, checkItem, personLabel } from './checkItems'
 import { saveItems } from './saveItems'
 import { newCaptureId, logNewCapture, updateCapture, getCaptures, compareStats } from './captureLog'
@@ -118,6 +118,7 @@ export default function CaptureTab() {
       const s = {
         id, transcript, context,
         prompt: buildPrompt(context, transcript),
+        applePrompt: buildApplePrompt(context, transcript),
         createdAt: new Date().toISOString(),
         claude: { status: claudeConfigured() ? 'running' : 'off' },
         apple: { status: 'idle' },
@@ -338,7 +339,7 @@ function Review({ session, setSession, runClaude, log, spreadsheetId, sandboxMod
   function startApple() {
     setSession(prev => ({ ...prev, apple: { status: 'waiting', startedAt: Date.now() } }))
     // Saved to localStorage synchronously by setSession, so a reload while in Shortcuts is safe.
-    setTimeout(() => openAppleShortcut(session.prompt), 50)
+    setTimeout(() => openAppleShortcut(session.applePrompt || session.prompt), 50)
   }
 
   function receiveApple(text) {
@@ -387,7 +388,7 @@ function Review({ session, setSession, runClaude, log, spreadsheetId, sandboxMod
             onEdit={item => !results?.[item.key]?.ok && src.id === chosen && setEditing({ src: src.id, item })}
             results={src.id === chosen ? results : null}
             context={context}
-            promptTooLong={src.id === 'apple' && session.prompt.length > APPLE_PROMPT_CHAR_LIMIT}
+            promptTooLong={src.id === 'apple' && (session.applePrompt || session.prompt).length > APPLE_PROMPT_CHAR_LIMIT}
             onRetryClaude={() => runClaude(session)}
             claudeBusy={session.claude.status === 'running'}
             onStartApple={startApple}

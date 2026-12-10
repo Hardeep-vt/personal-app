@@ -20,17 +20,45 @@ const KIND_BY_LETTERS = Object.fromEntries(KIND_ORDER.map(k => [k.replace(/_/g, 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 
 // Pulls the JSON object out of a model's reply, tolerating ```json fences and
-// stray text around it (Apple's model sometimes adds them).
+// stray text around it (Apple's model sometimes adds them). If the whole thing
+// isn't valid JSON (Apple sometimes wraps items in stray quotes or adds an extra
+// brace), each {"kind":…} object is rescued on its own.
 export function parseModelText(text) {
-  if (typeof text !== 'string') throw new Error('The answer was empty.')
-  const start = text.indexOf('{')
-  const end = text.lastIndexOf('}')
+  if (typeof text !== 'string' || !text.trim()) throw new Error('The answer was empty.')
+  const t = text.replace(/[“”]/g, '"')
+  const start = t.indexOf('{')
+  const end = t.lastIndexOf('}')
   if (start === -1 || end <= start) throw new Error("The answer wasn't JSON.")
   try {
-    return JSON.parse(text.slice(start, end + 1))
-  } catch {
-    throw new Error("The answer wasn't valid JSON.")
+    return JSON.parse(t.slice(start, end + 1))
+  } catch { /* try rescuing the items one by one */ }
+  const items = []
+  const re = /\{\s*"kind"/g
+  let m
+  while ((m = re.exec(t))) {
+    const obj = balancedObject(t, m.index)
+    if (!obj) continue
+    try { items.push(JSON.parse(obj)) } catch { /* skip this one */ }
+    re.lastIndex = m.index + obj.length
   }
+  if (!items.length) throw new Error("The answer wasn't valid JSON.")
+  return { items, unplaced: [] }
+}
+
+// The text of the {…} object starting at i, respecting strings, or null.
+function balancedObject(t, i) {
+  let depth = 0
+  let inStr = false
+  for (let j = i; j < t.length; j++) {
+    const c = t[j]
+    if (inStr) {
+      if (c === '\\') j++
+      else if (c === '"') inStr = false
+    } else if (c === '"') inStr = true
+    else if (c === '{') depth++
+    else if (c === '}' && --depth === 0) return t.slice(i, j + 1)
+  }
+  return null
 }
 
 let keySeq = 0
