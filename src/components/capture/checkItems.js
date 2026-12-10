@@ -16,6 +16,7 @@ import indianFoods from '../../data/indianFoods'
 import { cleanSpeech } from './journalCue'
 
 const KINDS = new Set(KIND_ORDER)
+const KIND_BY_LETTERS = Object.fromEntries(KIND_ORDER.map(k => [k.replace(/_/g, ''), k]))
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 
 // Pulls the JSON object out of a model's reply, tolerating ```json fences and
@@ -43,7 +44,14 @@ export function normalizeAnswer(raw, context) {
   const unplaced = (Array.isArray(raw?.unplaced) ? raw.unplaced : []).map(str).filter(Boolean)
 
   const items = []
-  for (const r of rawItems) {
+  for (let r of rawItems) {
+    // Apple's model sometimes sends each item as a JSON string, or drops the
+    // underscore from a kind ("noteadd"): accept both.
+    if (typeof r === 'string') { try { r = JSON.parse(r) } catch { /* reported below */ } }
+    if (r && typeof r === 'object' && !KINDS.has(r.kind)) {
+      const k = KIND_BY_LETTERS[String(r.kind || '').toLowerCase().replace(/[^a-z]/g, '')]
+      if (k) r = { ...r, kind: k }
+    }
     if (!r || !KINDS.has(r.kind)) {
       unplaced.push(`(not understood) ${JSON.stringify(r).slice(0, 200)}`)
       continue

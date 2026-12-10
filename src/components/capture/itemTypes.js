@@ -1,7 +1,7 @@
 // The kinds of change a capture can propose, and the allowed values for their
 // fields. Kept in one place so the prompt, the checker and the edit form agree.
-// cloudflare-worker/capture-sort/src/schema.js mirrors these for Claude's
-// structured output: change both together.
+// The worker passes Claude's answer through as is, so adding a kind here and in
+// prompt.js is enough; the worker doesn't need redeploying.
 
 export const HORIZONS = ['Short-term', 'Long-term']
 export const CONTEXTS = ['Personal', 'Professional']

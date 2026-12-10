@@ -11,7 +11,6 @@
 // Plain setting (wrangler.toml): ALLOWED_ORIGINS.
 
 import Anthropic from '@anthropic-ai/sdk'
-import { ANSWER_SCHEMA } from './schema.js'
 
 const MODEL = 'claude-haiku-5-5'
 // A dictated note plus your people and metrics lists is a few thousand characters;
@@ -63,10 +62,10 @@ export default {
         model: MODEL,
         max_tokens: 16000,
         // Sorting a note is a simple job: low effort keeps it quick and cheap.
-        output_config: {
-          effort: 'low',
-          format: { type: 'json_schema', schema: ANSWER_SCHEMA },
-        },
+        // No strict JSON schema: with eleven item shapes it grew too large for
+        // the API ("compiled grammar is too large"). The prompt asks for plain
+        // JSON instead, and the app checks every item before anything is saved.
+        output_config: { effort: 'low' },
         messages: [{ role: 'user', content: prompt }],
       })
 
@@ -77,12 +76,8 @@ export default {
         return reply({ error: "Claude's answer was cut off. Try a shorter capture." }, 502)
       }
       const text = response.content.filter(b => b.type === 'text').map(b => b.text).join('')
-      let answer
-      try {
-        answer = JSON.parse(text)
-      } catch {
-        return reply({ error: "Claude's answer couldn't be read." }, 502)
-      }
+      const answer = parseAnswer(text)
+      if (!answer) return reply({ error: "Claude's answer couldn't be read. Tap Retry." }, 502)
       return reply({ answer, usage: response.usage })
     } catch (e) {
       if (e instanceof Anthropic.AuthenticationError) {
@@ -100,6 +95,23 @@ export default {
       return reply({ error: 'Could not reach Claude. Try again.' }, 502)
     }
   },
+}
+
+// Pulls the JSON object out of Claude's reply, allowing for ```json fences or a
+// stray sentence around it. Returns { items, unplaced } or null.
+function parseAnswer(text) {
+  const start = text.indexOf('{')
+  const end = text.lastIndexOf('}')
+  if (start === -1 || end <= start) return null
+  try {
+    const raw = JSON.parse(text.slice(start, end + 1))
+    return {
+      items: Array.isArray(raw.items) ? raw.items.filter(i => i && typeof i === 'object') : [],
+      unplaced: Array.isArray(raw.unplaced) ? raw.unplaced.map(String) : [],
+    }
+  } catch {
+    return null
+  }
 }
 
 // The email address of the Google account a token belongs to, or null.

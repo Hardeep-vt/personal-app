@@ -120,10 +120,10 @@ npm run deploy
 
 ## Updating the worker
 
-When the app learns a new kind of item (for example food, exercise, meditation
-and journal entries), the worker's list of allowed answers
-(`cloudflare-worker/capture-sort/src/schema.js`) changes too, and the worker has
-to be deployed again. Secrets and settings stay as they are.
+The worker only passes the app's prompt to Claude and returns Claude's JSON. The
+list of item kinds lives in the app (`src/components/capture/prompt.js` and
+`itemTypes.js`), so adding a kind needs no worker change. Redeploy the worker only
+when `cloudflare-worker/capture-sort/src/index.js` itself changes:
 
 ```sh
 cd personal-app            # your local copy of the repo
@@ -132,9 +132,6 @@ cd cloudflare-worker/capture-sort
 npm install
 npx wrangler deploy
 ```
-
-Deploy the worker before (or together with) the app. A new worker is safe with an
-older app: Claude only returns the new kinds once the app's instructions ask for them.
 
 ## Journaling by voice
 
