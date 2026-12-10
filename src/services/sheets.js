@@ -65,6 +65,8 @@ export async function getOrCreateSpreadsheet(name, storageKey = 'spreadsheet_id'
         { properties: { title: 'journal_entries' } },
         { properties: { title: 'flashcards' } },
         { properties: { title: 'captures' } },
+        { properties: { title: 'meditation_log' } },
+        { properties: { title: 'journal_log' } },
       ],
     }),
   })
@@ -77,7 +79,7 @@ export async function getOrCreateSpreadsheet(name, storageKey = 'spreadsheet_id'
 async function ensureSheets(spreadsheetId) {
   const meta = await req(`${BASE}/${spreadsheetId}`)
   const existing = meta.sheets.map(s => s.properties.title)
-  const needed = ['people', 'interactions', 'meal_times', 'trash', 'calendar_events', 'recurring_templates', 'habit_completions', 'journal_metrics', 'journal_entries', 'flashcards', 'captures']
+  const needed = ['people', 'interactions', 'meal_times', 'trash', 'calendar_events', 'recurring_templates', 'habit_completions', 'journal_metrics', 'journal_entries', 'flashcards', 'captures', 'meditation_log', 'journal_log']
   const toCreate = needed.filter(n => !existing.includes(n))
   if (toCreate.length > 0) {
     await req(`${BASE}/${spreadsheetId}:batchUpdate`, {
@@ -96,12 +98,46 @@ async function ensureSheets(spreadsheetId) {
     if (toCreate.includes('journal_entries')) await writeJournalEntriesHeaders(spreadsheetId)
     if (toCreate.includes('flashcards')) await writeFlashcardHeaders(spreadsheetId)
     if (toCreate.includes('captures')) await writeCaptureHeaders(spreadsheetId)
+    if (toCreate.includes('meditation_log')) await writeHeaderRow(spreadsheetId, 'meditation_log', MEDITATION_HEADERS)
+    if (toCreate.includes('journal_log')) await writeHeaderRow(spreadsheetId, 'journal_log', JOURNAL_LOG_HEADERS)
   }
   await ensureFoodMacroHeaders(spreadsheetId)
   await ensureCalendarEventHeaders(spreadsheetId)
   await ensureRecurringTemplateHeaders(spreadsheetId)
   await ensureHabitCompletionHeaders(spreadsheetId)
   await ensureFlashcardHeaders(spreadsheetId)
+  await ensureExerciseHeaders(spreadsheetId)
+}
+
+// exercise_log: exercise_type holds the category (Strength, Cardio, Yoga, Sports,
+// Other); name is the exercise itself (Bench press, Incline walk…). Older rows have
+// only a type (Weights, Walk/Run…), which the app maps onto these categories.
+export const EXERCISE_HEADERS = ['id', 'date', 'exercise_type', 'duration_min', 'sets', 'reps', 'weight_kg', 'notes', 'name', 'source', 'created_at']
+// One row per meditation session. source: timer, manual or voice.
+export const MEDITATION_HEADERS = ['id', 'date', 'start_time', 'duration_min', 'type', 'feeling', 'notes', 'source', 'created_at']
+// Free-form journal entries (the daily Check-in metrics live in journal_entries).
+export const JOURNAL_LOG_HEADERS = ['id', 'date', 'created_at', 'text', 'mood', 'themes', 'source', 'capture_id', 'updated_at']
+
+function colLetter(n) {
+  let s = ''
+  while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26) }
+  return s
+}
+
+async function writeHeaderRow(spreadsheetId, sheet, headers) {
+  await req(`${BASE}/${spreadsheetId}/values/${sheet}!A1:${colLetter(headers.length)}1?valueInputOption=RAW`, {
+    method: 'PUT',
+    body: JSON.stringify({ values: [headers] }),
+  })
+}
+
+// Adds the name/source/created_at columns to exercise_log sheets made before them.
+// Only the header row is written; old rows keep empty cells there.
+async function ensureExerciseHeaders(spreadsheetId) {
+  const data = await req(`${BASE}/${spreadsheetId}/values/exercise_log!1:1`)
+  const headers = data.values?.[0] || []
+  if (headers.includes('name')) return
+  await writeHeaderRow(spreadsheetId, 'exercise_log', EXERCISE_HEADERS)
 }
 
 async function writeTrashHeaders(spreadsheetId) {
@@ -239,7 +275,7 @@ async function ensureFoodMacroHeaders(spreadsheetId) {
 async function writeHeaders(spreadsheetId) {
   const headers = [
     { range: 'food_log!A1', values: [['id', 'date', 'meal_type', 'food_name', 'quantity', 'unit', 'calories', 'protein', 'fat', 'carbs', 'health']] },
-    { range: 'exercise_log!A1', values: [['id', 'date', 'exercise_type', 'duration_min', 'sets', 'reps', 'weight_kg', 'notes']] },
+    { range: 'exercise_log!A1', values: [EXERCISE_HEADERS] },
     { range: 'notes!A1', values: [['id', 'title', 'body', 'tags', 'created_at', 'updated_at']] },
     { range: 'todos!A1', values: [['id', 'title', 'description', 'horizon', 'context', 'priority', 'due_date', 'status', 'created_at']] },
     { range: 'people!A1', values: [['id', 'name', 'birthday', 'relationship', 'how_met', 'location', 'tags', 'notes', 'created_at', 'updated_at']] },
@@ -253,6 +289,8 @@ async function writeHeaders(spreadsheetId) {
     { range: 'journal_entries!A1', values: [['id', 'date', 'metric_id', 'value', 'updated_at']] },
     { range: 'flashcards!A1', values: [['id', 'deck', 'front', 'back', 'created_at', 'last_reviewed', 'review_count', 'weight', 'flagged']] },
     { range: 'captures!A1', values: [CAPTURE_HEADERS] },
+    { range: 'meditation_log!A1', values: [MEDITATION_HEADERS] },
+    { range: 'journal_log!A1', values: [JOURNAL_LOG_HEADERS] },
   ]
   await req(`${BASE}/${spreadsheetId}/values:batchUpdate`, {
     method: 'POST',

@@ -1,50 +1,67 @@
-// Only Flashcards and Life are active for now. Food, Exercise and Calendar are
-// switched off but kept intact. To bring a section back, search this file for
-// "DISABLED" and uncomment, for that section: its import, its SECTIONS line, its
-// tabContent line (Exercise: also the Whoop callback; Calendar: also the jump state
-// and the onJumpToCalendar prop). Calendar also needs the Schedule button in
-// src/components/todos/TodosTab.jsx uncommented. With 4+ sections, consider swapping
-// the bottom tab bar back for the DISABLED drawer menu.
-import { useState, useCallback } from 'react'
+// Bottom bar: Health, Capture and Life (see src/components/common/sections.js).
+// Health and Life have parts, switched with the bar just above the bottom bar or
+// by swiping sideways. Flashcards and Calendar are switched off but kept intact:
+// search this file for "DISABLED" to bring one back.
+import { useState, useCallback, useEffect } from 'react'
 import { AuthProvider } from './context/AuthContext'
-// DISABLED (Exercise): import { handleWhoopCallback } from './services/whoop'
+import { handleWhoopCallback } from './services/whoop'
 import { useAuth } from './context/useAuth'
-// DISABLED (Food): import FoodTab from './components/food/FoodTab'
-// DISABLED (Exercise): import ExerciseTab from './components/exercise/ExerciseTab'
+import HealthTab from './components/health/HealthTab'
 import LifeTab from './components/life/LifeTab'
 // DISABLED (Calendar): import CalendarTab from './components/calendar/CalendarTab'
-import FlashcardsTab from './components/flashcards/FlashcardsTab'
+// DISABLED (Flashcards): import FlashcardsTab from './components/flashcards/FlashcardsTab'
 import CaptureTab from './components/capture/CaptureTab'
+import SubNav from './components/common/SubNav'
+import { SECTIONS, SUB_TABS, DEFAULT_SUB } from './components/common/sections'
 import usePullToRefresh from './hooks/usePullToRefresh'
+import useSwipeTabs from './hooks/useSwipeTabs'
 
-const SECTIONS = [
-  { id: 'flashcards', label: 'Flashcards', icon: '🗂️' },
-  { id: 'capture', label: 'Capture', icon: '🎙️' },
-  { id: 'life', label: 'Life', icon: '📋' },
-  // DISABLED (Food): { id: 'food', label: 'Food', icon: '🥗' },
-  // DISABLED (Exercise): { id: 'exercise', label: 'Exercise', icon: '💪' },
-  // DISABLED (Calendar): { id: 'calendar', label: 'Calendar', icon: '📅' },
-]
+const LIFE_SUB_KEY = 'life_sub_tab'
 
 function AppInner() {
   const { status, signIn, signOut, error, sandboxMode, toggleSandbox, returning } = useAuth()
-  // Land on Flashcards: the app opens as a phone shortcut, and starting on the
-  // revision decks is the whole point of opening it. The exception is a link ending
-  // in #capture (the Action-button shortcut), or a capture still being reviewed,
-  // which open straight on Capture.
+  // Land on Health > Today: the daily dashboard is the point of opening the app.
+  // The exception is a link ending in #capture (the Action-button shortcut), or a
+  // capture still being reviewed, which open straight on Capture.
   const [activeTab, setActiveTab] = useState(() => (
-    window.location.hash === '#capture' || localStorage.getItem('capture_session_v1') ? 'capture' : 'flashcards'
+    window.location.hash === '#capture' || localStorage.getItem('capture_session_v1') ? 'capture' : 'health'
   ))
-  // DISABLED (drawer menu, replaced by the bottom tab bar): const [menuOpen, setMenuOpen] = useState(false)
+  // Health always opens on Today; Life remembers where you were.
+  const [subTabs, setSubTabs] = useState(() => ({
+    health: DEFAULT_SUB.health,
+    life: SUB_TABS.life.some(t => t.id === localStorage.getItem(LIFE_SUB_KEY)) ? localStorage.getItem(LIFE_SUB_KEY) : DEFAULT_SUB.life,
+  }))
 
-  // DISABLED (Exercise): handle redirect back from Whoop OAuth
-  // useEffect(() => {
-  //   if (window.location.search.includes('code=')) {
-  //     handleWhoopCallback().then(ok => {
-  //       if (ok) setActiveTab('exercise')
-  //     })
-  //   }
-  // }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const setSub = useCallback((section, id) => {
+    setSubTabs(prev => ({ ...prev, [section]: id }))
+    if (section === 'life') localStorage.setItem(LIFE_SUB_KEY, id)
+  }, [])
+
+  // Lets one tab open another, e.g. the Today dashboard opening Food.
+  const goTo = useCallback((section, sub) => {
+    setActiveTab(section)
+    if (sub) setSub(section, sub)
+  }, [setSub])
+
+  // Handle the redirect back from Whoop's sign-in.
+  useEffect(() => {
+    if (window.location.search.includes('code=')) {
+      handleWhoopCallback().then(ok => {
+        if (ok) goTo('health', 'exercise')
+      })
+    }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const subs = SUB_TABS[activeTab]
+  const activeSub = subTabs[activeTab]
+  const step = useCallback(dir => {
+    if (!subs) return
+    const i = subs.findIndex(t => t.id === activeSub)
+    const next = subs[i + dir]
+    if (next) setSub(activeTab, next.id)
+  }, [subs, activeSub, activeTab, setSub])
+  const swipe = useSwipeTabs(() => step(-1), () => step(1))
+
   const [refreshKey, setRefreshKey] = useState(0)
   const [refreshing, setRefreshing] = useState(false)
   // DISABLED (Calendar):
@@ -75,12 +92,12 @@ function AppInner() {
     return (
       <div className="flex flex-col items-center justify-center min-h-svh gap-6 px-6">
         <div className="text-center">
-          <div className="text-5xl mb-4">{returning ? '🗂️' : '📋'}</div>
+          <div className="text-5xl mb-4">{returning ? '💚' : '📋'}</div>
           <h1 className="text-2xl font-semibold text-white mb-2">MyApp</h1>
           <p className="text-gray-400 text-sm">
             {returning
               ? 'Welcome back — one tap to pick up where you left off.'
-              : 'Your personal tracker — flashcards & life'}
+              : 'Your personal tracker for health and life'}
           </p>
         </div>
         {error && <p className="text-red-400 text-sm text-center max-w-xs">{error}</p>}
@@ -100,13 +117,12 @@ function AppInner() {
   }
 
   const tabContent = {
-    // DISABLED (Food): food: <FoodTab key={refreshKey} />,
-    // DISABLED (Exercise): exercise: <ExerciseTab key={refreshKey} />,
+    health: <HealthTab key={refreshKey} sub={subTabs.health} goTo={goTo} />,
     // DISABLED (Calendar): add back onJumpToCalendar={jumpToCalendar} to LifeTab below
-    life: <LifeTab key={refreshKey} />,
+    life: <LifeTab key={refreshKey} sub={subTabs.life} />,
     capture: <CaptureTab key={refreshKey} />,
     // DISABLED (Calendar): calendar: <CalendarTab key={refreshKey} jumpDate={calendarJumpDate} onJumpHandled={() => setCalendarJumpDate(null)} />,
-    flashcards: <FlashcardsTab key={refreshKey} />,
+    // DISABLED (Flashcards): flashcards: <FlashcardsTab key={refreshKey} />,
   }
 
   const activeSection = SECTIONS.find(s => s.id === activeTab)
@@ -162,11 +178,17 @@ function AppInner() {
         </div>
       )}
 
-      <main className="flex-1 overflow-y-auto overscroll-contain pb-24">
+      <main
+        className={`flex-1 overflow-y-auto overscroll-contain ${subs ? 'pb-40' : 'pb-24'}`}
+        onTouchStart={subs ? swipe.onTouchStart : undefined}
+        onTouchEnd={subs ? swipe.onTouchEnd : undefined}
+      >
         {tabContent[activeTab]}
       </main>
 
-      <nav className="fixed bottom-0 left-0 right-0 bg-gray-900 border-t border-gray-800 flex safe-area-inset-bottom z-40">
+      <div className="fixed bottom-0 left-0 right-0 bg-gray-900 border-t border-gray-800 safe-area-inset-bottom z-40">
+      {subs && <SubNav tabs={subs} active={activeSub} onChange={id => setSub(activeTab, id)} />}
+      <nav className="flex">
         {SECTIONS.map(section => (
           <button
             key={section.id}
@@ -180,6 +202,7 @@ function AppInner() {
           </button>
         ))}
       </nav>
+      </div>
 
       {/* DISABLED (drawer menu, replaced by the bottom tab bar):
       {menuOpen && (

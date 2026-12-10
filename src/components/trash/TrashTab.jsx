@@ -2,12 +2,18 @@ import { useState, useEffect } from 'react'
 import { useAuth } from '../../context/useAuth'
 import { getTrash, restoreTrashRow, purgeTrashRow, purgeOldTrash } from '../../services/sheets'
 
-const LABELS = { notes: 'Note', todos: 'Todo', people: 'Person' }
+const LABELS = {
+  notes: 'Note', todos: 'Todo', people: 'Person',
+  food_log: 'Food', exercise_log: 'Exercise', meditation_log: 'Meditation', journal_log: 'Journal entry',
+}
 
 function describe(trashRow) {
   try {
     const data = JSON.parse(trashRow.data)
-    return data.title || data.name || data.id || 'item'
+    if (trashRow.sheet === 'journal_log') return (data.text || '').slice(0, 60) || 'entry'
+    if (trashRow.sheet === 'meditation_log') return `${data.duration_min || '?'} min ${data.type || 'meditation'} · ${data.date}`
+    if (trashRow.sheet === 'exercise_log') return `${data.name || data.exercise_type || 'Workout'} · ${data.date}`
+    return data.title || data.name || data.food_name || data.id || 'item'
   } catch {
     return 'item'
   }

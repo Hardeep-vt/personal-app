@@ -7,7 +7,13 @@
 //   warning  — it can be saved, but something deserves a look; may start unticked.
 //   ticked   — whether it starts ticked on the review screen.
 
-import { HORIZONS, CONTEXTS, PRIORITIES, RELATIONSHIPS, FILL_FIELDS, KIND_ORDER } from './itemTypes'
+import {
+  HORIZONS, CONTEXTS, PRIORITIES, RELATIONSHIPS, FILL_FIELDS, KIND_ORDER,
+  MEAL_TYPES, EXERCISE_CATEGORIES, MEDITATION_TYPES, MOODS,
+} from './itemTypes'
+import { findExercise } from '../exercise/exerciseLibrary'
+import indianFoods from '../../data/indianFoods'
+import { cleanSpeech } from './journalCue'
 
 const KINDS = new Set(KIND_ORDER)
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
@@ -46,6 +52,10 @@ export function normalizeAnswer(raw, context) {
     for (const [k, v] of Object.entries(r)) if (k !== 'kind') item[k] = str(v)
     items.push(item)
   }
+
+  // With a spoken journal cue, the entry is your own words after the cue; the
+  // AI's journal item only adds a mood and themes.
+  if (context.journalText) mergeCueJournal(items, context.journalText)
 
   // Names of people this same answer adds, so chats with them can point at them.
   const newNames = items.filter(i => i.kind === 'person_add' && i.name).map(i => i.name)
@@ -143,12 +153,97 @@ export function checkItem(input, context, newNames) {
       break
     }
 
+    case 'food_add': {
+      fixDate('date', today)
+      fixChoice('meal_type', MEAL_TYPES, guessMeal())
+      if (!item.food_name) { item.problem = 'Which food?'; break }
+      if (!item.edited) applyFoodList(item)
+      for (const k of ['quantity', 'calories', 'protein', 'fat', 'carbs']) item[k] = num(item[k])
+      if (!item.quantity) item.quantity = '1'
+      if (!item.calories) item.problem = 'How many calories? Tap to add.'
+      break
+    }
+
+    case 'exercise_add': {
+      fixDate('date', today)
+      const lib = findExercise(item.name)
+      if (lib && !item.edited) { item.name = lib.name; item.category = lib.category }
+      fixChoice('category', EXERCISE_CATEGORIES, lib?.category || 'Other')
+      for (const k of ['sets', 'weight_kg', 'duration_min']) item[k] = num(item[k])
+      item.reps = str(item.reps).replace(/[^0-9,x ]/gi, '').replace(/\s+/g, '')
+      if (!item.name) item.problem = 'Which exercise?'
+      else if (!item.sets && !item.reps && !item.duration_min) item.problem = 'Add sets and reps, or minutes.'
+      break
+    }
+
+    case 'meditation_add':
+      fixDate('date', today)
+      fixChoice('type', MEDITATION_TYPES, 'Other')
+      item.minutes = num(item.minutes)
+      if (!item.minutes) item.problem = 'How many minutes?'
+      break
+
+    case 'journal_add':
+      fixDate('date', today)
+      fixChoice('mood', MOODS, '')
+      item.themes = str(item.themes)
+      if (!item.text) item.problem = 'Empty entry'
+      break
+
     default:
       item.problem = 'Unknown kind'
   }
 
   item.ticked = !item.problem && !startUnticked
   return item
+}
+
+const num = v => {
+  const n = parseFloat(str(v).replace(/[^0-9.]/g, ''))
+  return Number.isFinite(n) && n > 0 ? String(Math.round(n * 10) / 10) : ''
+}
+
+function guessMeal() {
+  const h = new Date().getHours()
+  if (h < 11) return 'Breakfast'
+  if (h < 16) return 'Lunch'
+  if (h < 21) return 'Dinner'
+  return 'Snack'
+}
+
+// Uses the app's food list (the one the Food tab searches) when the food is on
+// it: its calories and macros, scaled to the amount. Otherwise the AI's estimate stays.
+function applyFoodList(item) {
+  const name = item.food_name.toLowerCase()
+  const match = indianFoods.find(f => f.name.toLowerCase() === name)
+    || indianFoods.find(f => f.name.toLowerCase().replace(/\s*\(.*\)/, '') === name)
+  if (!match) { item.source = 'estimate'; return }
+  const qty = parseFloat(item.quantity) || 1
+  const sameUnit = !item.unit || item.unit.toLowerCase().replace(/s$/, '') === match.unit.toLowerCase()
+  item.food_name = match.name
+  item.health = match.health || ''
+  if (!sameUnit) { item.source = 'estimate'; return }
+  const ratio = qty / (match.quantity || 1)
+  item.unit = match.unit
+  item.calories = String(Math.round(match.calories * ratio))
+  item.protein = String(Math.round(match.protein * ratio))
+  item.fat = String(Math.round(match.fat * ratio))
+  item.carbs = String(Math.round(match.carbs * ratio))
+  item.source = 'list'
+}
+
+function mergeCueJournal(items, journalText) {
+  const journals = items.filter(i => i.kind === 'journal_add')
+  const head = journalText.slice(0, 40).toLowerCase()
+  const main = journals[0] || { key: nextKey(), kind: 'journal_add', date: '', mood: '', themes: '' }
+  main.text = journalText
+  main.fromCue = true
+  // Drop other journal items that just repeat the cued entry.
+  for (const j of journals.slice(1)) {
+    const t = cleanSpeech(j.text).slice(0, 40).toLowerCase()
+    if (!t || journalText.toLowerCase().includes(t) || head.includes(t)) items.splice(items.indexOf(j), 1)
+  }
+  if (!journals.length) items.push(main)
 }
 
 // Accepts an id, a new person's name from this same answer, or a name that

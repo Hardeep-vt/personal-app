@@ -137,7 +137,7 @@ export async function fetchWhoopWorkouts(date) {
     source: 'whoop',
     date,
     exercise_type: w.sport_name || 'Workout',
-    duration_min: w.score ? Math.round(w.score.strain / 100) : Math.round((w.end - w.start) / 60000),
+    duration_min: Math.round((new Date(w.end) - new Date(w.start)) / 60000) || '',
     strain: w.score?.strain?.toFixed(1),
     calories: w.score?.kilojoule ? Math.round(w.score.kilojoule * 0.239) : null,
     avg_hr: w.score?.average_heart_rate,

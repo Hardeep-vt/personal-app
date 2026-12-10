@@ -70,7 +70,7 @@ export default function JournalTab() {
   }
 
   return (
-    <div className="flex flex-col px-4 py-4 pb-28">
+    <div className="flex flex-col px-4 py-2 pb-28">
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
           <button onClick={() => setSelectedDate(addDays(selectedDate, -1))} className="text-gray-400 active:text-white px-1">‹</button>

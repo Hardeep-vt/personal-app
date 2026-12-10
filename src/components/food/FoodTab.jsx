@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from 'react'
 import { useAuth } from '../../context/useAuth'
-import { getRows, appendRow, updateRow, deleteRow } from '../../services/sheets'
+import { getRows, appendRow, updateRow, softDeleteRow } from '../../services/sheets'
 import { SHEETS } from '../../config'
 import indianFoods from '../../data/indianFoods'
 import NutritionDashboard from './NutritionDashboard'
@@ -106,7 +106,7 @@ function SwipeRow({ onDelete, children }) {
   }
 
   return (
-    <div className="relative overflow-hidden rounded-lg">
+    <div data-noswipe className="relative overflow-hidden rounded-lg">
       <div className="absolute inset-y-0 right-0 flex items-center justify-center bg-red-500" style={{ width: `${-SWIPE_OPEN_X}px` }}>
         <button
           onClick={() => { onDelete(); setTranslateX(0) }}
@@ -293,11 +293,11 @@ export default function FoodTab() {
   }
 
   async function handleDelete(id) {
-    if (!window.confirm('Delete this entry?')) return
+    if (!window.confirm('Delete this entry? It goes to Trash.')) return
     try {
       const allRows = await getRows(spreadsheetId, SHEETS.FOOD)
       const idx = allRows.findIndex(r => r.id === id)
-      if (idx !== -1) await deleteRow(spreadsheetId, SHEETS.FOOD, idx)
+      if (idx !== -1) await softDeleteRow(spreadsheetId, SHEETS.FOOD, idx, allRows[idx])
       setRows(prev => prev.filter(r => r.id !== id))
     } catch (e) { console.error(e) }
   }
@@ -457,7 +457,7 @@ export default function FoodTab() {
             view === 'dashboard' ? 'bg-indigo-600 text-white' : 'bg-gray-800 text-gray-400'
           }`}
         >
-          Dashboard
+          Trends
         </button>
       </div>
 
@@ -715,7 +715,7 @@ export default function FoodTab() {
 
       <button
         onClick={() => openAddForm('Breakfast')}
-        className="fixed bottom-24 right-4 w-12 h-12 bg-indigo-600 text-white rounded-full text-2xl flex items-center justify-center shadow-lg active:scale-95 transition-transform z-40"
+        className="fixed bottom-36 right-4 w-12 h-12 bg-indigo-600 text-white rounded-full text-2xl flex items-center justify-center shadow-lg active:scale-95 transition-transform z-40"
       >
         +
       </button>

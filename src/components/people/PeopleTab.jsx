@@ -520,7 +520,7 @@ export default function PeopleTab() {
 
       <button
         onClick={() => setShowForm(true)}
-        className="fixed bottom-24 right-4 w-12 h-12 bg-indigo-600 text-white rounded-full text-2xl flex items-center justify-center shadow-lg active:scale-95 transition-transform"
+        className="fixed bottom-36 right-4 w-12 h-12 bg-indigo-600 text-white rounded-full text-2xl flex items-center justify-center shadow-lg active:scale-95 transition-transform"
       >
         +
       </button>

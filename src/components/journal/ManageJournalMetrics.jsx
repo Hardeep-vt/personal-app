@@ -65,7 +65,7 @@ export default function ManageJournalMetrics({ metrics, onClose, onChanged }) {
     <div className="fixed inset-0 bg-gray-950 z-50 flex flex-col">
       <div className="flex items-center justify-between px-4 py-3 border-b border-gray-800">
         <button onClick={onClose} className="text-gray-400 text-sm active:text-white">← Back</button>
-        <span className="text-white font-semibold text-base">Manage Journal Trackers</span>
+        <span className="text-white font-semibold text-base">Manage Check-in Trackers</span>
         <div className="w-12" />
       </div>
 
@@ -140,7 +140,7 @@ export default function ManageJournalMetrics({ metrics, onClose, onChanged }) {
       {!editing && (
         <button
           onClick={startNew}
-          className="fixed bottom-24 right-4 w-12 h-12 bg-teal-600 text-white rounded-full text-2xl flex items-center justify-center shadow-lg active:scale-95 transition-transform"
+          className="fixed bottom-36 right-4 w-12 h-12 bg-teal-600 text-white rounded-full text-2xl flex items-center justify-center shadow-lg active:scale-95 transition-transform"
         >
           +
         </button>

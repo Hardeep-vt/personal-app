@@ -33,6 +33,18 @@ const ITEM = {
     shape('person_note_append', { person: str, text: str }),
     shape('person_fill', { person: str, field: oneOf(['birthday', 'how_met', 'location', 'tags']), value: str }),
     shape('journal_set', { metric: str, date: str, value: str }),
+    shape('food_add', {
+      date: str, meal_type: oneOf(['Breakfast', 'Lunch', 'Dinner', 'Snack']),
+      food_name: str, quantity: str, unit: str, calories: str, protein: str, fat: str, carbs: str,
+    }),
+    shape('exercise_add', {
+      date: str, name: str, category: oneOf(['Strength', 'Cardio', 'Yoga', 'Sports', 'Other']),
+      sets: str, reps: str, weight_kg: str, duration_min: str, notes: str,
+    }),
+    shape('meditation_add', {
+      date: str, minutes: str, type: oneOf(['Breath', 'Body scan', 'Guided', 'Mantra', 'Walking', 'Other']), notes: str,
+    }),
+    shape('journal_add', { date: str, text: str, mood: str, themes: str }),
   ],
 }
 
